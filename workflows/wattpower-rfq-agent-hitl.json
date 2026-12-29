@@ -1,0 +1,46 @@
+{
+  "name": "WattPower Agentic - RFQ Brief & HITL Gate",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "wattpower/rfq-agent",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "wh_rfq",
+      "name": "RFQ Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 280]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json;\nconst body = raw.body ?? raw;\nconst rfqText = String(body.rfq_summary || '').trim();\nconst mentionsCommercialTerms = /price|pricing|warranty|penalty|sla|grid.?code|iec|UL/i.test(rfqText);\n\n// Placeholder for LLM/Agent structured output in n8n AI Agent node\nconst draft = {\n  rfq_id: body.rfq_id || 'RFQ-DEMO-01',\n  deck_outline: [\n    'Executive Fit: PV Inverter + BESS Architecture',\n    'Compliance & Safety Checklist (Verify Against Datasheet)',\n    'Deployment Timeline & O&M Handover'\n  ],\n  video_script_30s: 'Cut downtime with modular storage and deterministic telemetry alerts.',\n  risk_flags: mentionsCommercialTerms ? ['COMMERCIAL_OR_COMPLIANCE_CLAIM'] : []\n};\n\nconst requiresHumanApproval = draft.risk_flags.length > 0 || Boolean(body.require_hitl ?? true);\n\nreturn [{\n  json: {\n    rfq_id: draft.rfq_id,\n    workflow_state: requiresHumanApproval ? 'WAITING_HUMAN_APPROVAL' : 'READY_TO_PUBLISH',\n    hitl_checkpoint: {\n      reviewer_role: 'Solutions Lead / BD Manager',\n      approval_endpoint: '/webhook/wattpower/hitl-decision',\n      required_checks: ['Verify inverter/BESS ratings', 'Confirm SLA/warranty wording']\n    },\n    draft\n  }\n}];"
+      },
+      "id": "agent_hitl_gate",
+      "name": "Agent Draft + HITL Policy Gate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [520, 280]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": { "responseCode": 202 }
+      },
+      "id": "resp_hitl",
+      "name": "Return HITL Queue Payload",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [800, 280]
+    }
+  ],
+  "connections": {
+    "RFQ Trigger": { "main": [[{ "node": "Agent Draft + HITL Policy Gate", "type": "main", "index": 0 }]] },
+    "Agent Draft + HITL Policy Gate": { "main": [[{ "node": "Return HITL Queue Payload", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}

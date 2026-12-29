@@ -1,0 +1,73 @@
+{
+  "name": "WattPower Hybrid - Site Alert & Spec Triage",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "wattpower/site-triage",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "wh_triage",
+      "name": "Webhook In",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 280]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json;\nconst body = raw.body ?? raw;\nconst headers = raw.headers ?? {};\nconst secret = headers['x-webhook-secret'] || '';\n\nif (!secret) {\n  return [{ json: { ok: false, status: 401, error: 'MISSING_SECRET' } }];\n}\n\nconst siteId = typeof body.site_id === 'string' ? body.site_id.trim() : '';\nconst note = typeof body.raw_note === 'string' ? body.raw_note.trim() : '';\nif (!siteId || !note) {\n  return [{ json: { ok: false, status: 400, error: 'INVALID_CONTRACT: site_id and raw_note required' } }];\n}\n\nconst tempMatch = note.match(/(\\d+(?:\\.\\d+)?)\\s*C\\b/i);\nconst tempC = tempMatch ? Number(tempMatch[1]) : null;\nconst isThermalRisk = tempC !== null && tempC >= 55;\nconst priority = isThermalRisk ? 'P1' : (body.severity_hint === 'high' ? 'P2' : 'P3');\n\nreturn [{\n  json: {\n    ok: true,\n    status: 200,\n    request_id: body.request_id || $execution.id,\n    site_id: siteId,\n    asset_type: (body.asset_type || 'PV_INVERTER').toUpperCase(),\n    priority,\n    extracted_temp_c: tempC,\n    requires_immediate_dispatch: priority === 'P1',\n    normalized_note: note\n  }\n}];"
+      },
+      "id": "code_hybrid_gate",
+      "name": "Hybrid Deterministic Gate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 280]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "ok_check",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true" }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if_valid",
+      "name": "Contract Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [720, 280]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": { "responseCode": "={{ $json.status || 200 }}" }
+      },
+      "id": "resp_triage",
+      "name": "Respond Triage",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [980, 240]
+    }
+  ],
+  "connections": {
+    "Webhook In": { "main": [[{ "node": "Hybrid Deterministic Gate", "type": "main", "index": 0 }]] },
+    "Hybrid Deterministic Gate": { "main": [[{ "node": "Contract Valid?", "type": "main", "index": 0 }]] },
+    "Contract Valid?": {
+      "main": [
+        [{ "node": "Respond Triage", "type": "main", "index": 0 }],
+        [{ "node": "Respond Triage", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}

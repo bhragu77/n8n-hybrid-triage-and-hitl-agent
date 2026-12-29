@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WattPower AI Workflows — Hybrid Automation & HITL Agent</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 920px; margin: 2rem auto; padding: 0 1rem; color: #0f172a; }
+    .card { border: 1px solid #cbd5e1; border-radius: 10px; padding: 1.25rem; margin: 1rem 0; background: #f8fafc; }
+    .pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #dbeafe; color: #1e40af; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 1rem; border-radius: 8px; overflow-x: auto; font-size: 13px; }
+    button { padding: 0.5rem 0.9rem; border-radius: 6px; border: 1px solid #0f172a; background: #0f172a; color: #fff; cursor: pointer; margin-right: 0.5rem; }
+    .muted { color: #475569; font-size: 0.95rem; }
+  </style>
+</head>
+<body>
+  <span class="pill">Synthetic Portfolio Demo · AI Generalist</span>
+  <h1>WattPower Hybrid Automation &amp; HITL Agentic Workflows</h1>
+  <p class="muted">Two n8n-ready blueprints separating deterministic code gates from agentic drafting and human approval.</p>
+
+  <div class="card">
+    <h2>Interactive Payload &amp; Gate Preview</h2>
+    <button onclick="showScenario('triage')">1. Site Alert Triage (Hybrid Code)</button>
+    <button onclick="showScenario('rfq')">2. RFQ Brief Agent (HITL Gate)</button>
+    <pre id="preview"></pre>
+  </div>
+
+  <script>
+    const scenarios = {
+      triage: {
+        endpoint: "POST /webhook/wattpower/site-triage",
+        input: { site_id: "SOLAR-GJ-04", asset_type: "BESS", raw_note: "Cell string temp spiked to 61C" },
+        output: { ok: true, priority: "P1", extracted_temp_c: 61, requires_immediate_dispatch: true }
+      },
+      rfq: {
+        endpoint: "POST /webhook/wattpower/rfq-agent",
+        input: { rfq_id: "RFQ-2026-19", rfq_summary: "10MWh BESS with 5-yr SLA & IEC notes", require_hitl: true },
+        output: { workflow_state: "WAITING_HUMAN_APPROVAL", risk_flags: ["COMMERCIAL_OR_COMPLIANCE_CLAIM"] }
+      }
+    };
+    function showScenario(key) {
+      document.getElementById("preview").textContent = JSON.stringify(scenarios[key], null, 2);
+    }
+    showScenario("triage");
+  </script>
+</body>
+</html>

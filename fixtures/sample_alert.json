@@ -1,0 +1,7 @@
+{
+  "request_id": "wp-2026-001",
+  "site_id": "SOLAR-GJ-04",
+  "asset_type": "BESS",
+  "severity_hint": "high",
+  "raw_note": "Cell string temp spiked to 61C during peak discharge; inverter telemetry delayed 4m."
+}
