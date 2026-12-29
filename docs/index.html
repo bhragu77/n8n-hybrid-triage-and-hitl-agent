@@ -1,47 +1,246 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>WattPower AI Workflows — Hybrid Automation & HITL Agent</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 920px; margin: 2rem auto; padding: 0 1rem; color: #0f172a; }
-    .card { border: 1px solid #cbd5e1; border-radius: 10px; padding: 1.25rem; margin: 1rem 0; background: #f8fafc; }
-    .pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #dbeafe; color: #1e40af; }
-    pre { background: #0f172a; color: #e2e8f0; padding: 1rem; border-radius: 8px; overflow-x: auto; font-size: 13px; }
-    button { padding: 0.5rem 0.9rem; border-radius: 6px; border: 1px solid #0f172a; background: #0f172a; color: #fff; cursor: pointer; margin-right: 0.5rem; }
-    .muted { color: #475569; font-size: 0.95rem; }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>n8n Hybrid Triage &amp; HITL Playground</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8;
+    --ok: #22c55e; --warn: #f59e0b; --err: #ef4444;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); display: flex; flex-direction: column; height: 100vh; }
+  header { padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  header h1 { margin: 0; font-size: 16px; }
+  .tabs, .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  button { padding: 7px 14px; border-radius: 6px; border: 1px solid var(--border); background: #0f172a; color: var(--text); cursor: pointer; font-size: 13px; font-weight: 500; }
+  button.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+  button.run { background: var(--ok); color: #052e16; border-color: var(--ok); }
+  button.warn { background: var(--warn); color: #451a03; border-color: var(--warn); }
+  button.err { background: var(--err); color: #fff; border-color: var(--err); }
+  main { flex: 1; display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; grid-template-rows: 420px auto; } }
+  .canvas-wrap { position: relative; overflow: hidden; background-image: radial-gradient(#334155 1px, transparent 1px); background-size: 22px 22px; }
+  svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .node { position: absolute; width: 205px; background: var(--panel); border: 2px solid var(--border); border-radius: 10px; padding: 10px 12px; cursor: grab; user-select: none; box-shadow: 0 8px 20px rgba(0,0,0,.35); }
+  .node:active { cursor: grabbing; }
+  .node.selected { border-color: var(--accent); }
+  .node.ok { border-color: var(--ok); }
+  .node.err { border-color: var(--err); }
+  .node.wait { border-color: var(--warn); }
+  .node .type { font-size: 10px; text-transform: uppercase; color: var(--muted); letter-spacing: .05em; }
+  .node .title { font-size: 13px; font-weight: 600; margin: 2px 0 4px; }
+  .node .badge { display: inline-block; font-size: 10px; padding: 2px 6px; border-radius: 99px; background: #0f172a; color: var(--muted); }
+  .node.ok .badge { background: rgba(34,197,94,.2); color: var(--ok); }
+  .node.err .badge { background: rgba(239,68,68,.2); color: var(--err); }
+  .node.wait .badge { background: rgba(245,158,11,.2); color: var(--warn); }
+  aside { background: var(--panel); border-left: 1px solid var(--border); padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+  input, textarea { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 8px; font-family: ui-monospace, monospace; font-size: 12px; }
+  pre { margin: 0; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px; font-size: 11px; overflow-x: auto; white-space: pre-wrap; }
+  .hitl-box { border: 1px solid var(--warn); background: rgba(245,158,11,.08); border-radius: 8px; padding: 10px; display: none; }
+</style>
 </head>
 <body>
-  <span class="pill">Synthetic Portfolio Demo · AI Generalist</span>
-  <h1>WattPower Hybrid Automation &amp; HITL Agentic Workflows</h1>
-  <p class="muted">Two n8n-ready blueprints separating deterministic code gates from agentic drafting and human approval.</p>
-
-  <div class="card">
-    <h2>Interactive Payload &amp; Gate Preview</h2>
-    <button onclick="showScenario('triage')">1. Site Alert Triage (Hybrid Code)</button>
-    <button onclick="showScenario('rfq')">2. RFQ Brief Agent (HITL Gate)</button>
-    <pre id="preview"></pre>
+<header>
+  <h1>n8n Hybrid Triage &amp; HITL — Live Browser Playground</h1>
+  <div class="tabs">
+    <button id="tab-triage" class="active" onclick="loadWorkflow(\"triage\")">1. Hybrid Alert Triage</button>
+    <button id="tab-rfq" onclick="loadWorkflow(\"rfq\")">2. Agentic RFQ + HITL</button>
   </div>
+  <div class="actions">
+    <button class="run" onclick="runWorkflow()">▶ Run Workflow</button>
+    <button onclick="resetStatuses()">↺ Reset</button>
+  </div>
+</header>
+<main>
+  <div class="canvas-wrap" id="canvas">
+    <svg id="wires"></svg>
+  </div>
+  <aside>
+    <div>
+      <label id="secret-label">Header: x-webhook-secret (try blank for 401)</label>
+      <input id="secret-input" value="demo-secret" />
+    </div>
+    <div>
+      <label>Webhook JSON Payload (editable)</label>
+      <textarea id="payload-input" rows="7"></textarea>
+    </div>
+    <div id="hitl-box" class="hitl-box">
+      <div style="font-size:12px;font-weight:600;margin-bottom:8px;">⏸ Human-in-the-Loop Gate: Approve external release?</div>
+      <div class="actions">
+        <button class="run" onclick="resolveHitl(true)">✓ Approve &amp; Release</button>
+        <button class="err" onclick="resolveHitl(false)">✕ Reject Draft</button>
+      </div>
+    </div>
+    <div>
+      <label id="inspector-title">Node Inspector (click any node on canvas)</label>
+      <pre id="inspector">Run the workflow or click a node to inspect live JSON output.</pre>
+    </div>
+  </aside>
+</main>
+<script>
+const workflows = {
+  triage: {
+    payload: { site_id: "BESS-SITE-04", raw_note: "Cabinet B rack thermal alarm at 61C. Fan RPM normal.", sensor_temp_c: 61 },
+    nodes: [
+      { id: "wh", x: 30, y: 120, type: "Trigger", title: "Webhook Ingress", status: "idle", out: null },
+      { id: "gate", x: 280, y: 120, type: "Code (JS)", title: "Auth & Schema Gate", status: "idle", out: null },
+      { id: "rule", x: 530, y: 40, type: "Code (JS)", title: "Thermal Risk (>=55C)", status: "idle", out: null },
+      { id: "err", x: 530, y: 210, type: "Respond", title: "HTTP 401 / 400 Block", status: "idle", out: null },
+      { id: "resp", x: 780, y: 40, type: "Respond", title: "HTTP 200 Triage JSON", status: "idle", out: null }
+    ],
+    edges: [["wh","gate"],["gate","rule"],["gate","err"],["rule","resp"]]
+  },
+  rfq: {
+    payload: { rfq_id: "RFQ-2026-19", rfq_summary: "10MWh BESS with 5-yr SLA & IEC compliance notes", require_hitl: true },
+    nodes: [
+      { id: "wh", x: 30, y: 120, type: "Trigger", title: "RFQ Webhook", status: "idle", out: null },
+      { id: "draft", x: 280, y: 120, type: "AI Agent", title: "Draft RFQ Brief", status: "idle", out: null },
+      { id: "flag", x: 530, y: 120, type: "Code (JS)", title: "SLA / Compliance Scan", status: "idle", out: null },
+      { id: "hitl", x: 780, y: 120, type: "HITL Gate", title: "WAITING_HUMAN_APPROVAL", status: "idle", out: null }
+    ],
+    edges: [["wh","draft"],["draft","flag"],["flag","hitl"]]
+  }
+};
 
-  <script>
-    const scenarios = {
-      triage: {
-        endpoint: "POST /webhook/wattpower/site-triage",
-        input: { site_id: "SOLAR-GJ-04", asset_type: "BESS", raw_note: "Cell string temp spiked to 61C" },
-        output: { ok: true, priority: "P1", extracted_temp_c: 61, requires_immediate_dispatch: true }
-      },
-      rfq: {
-        endpoint: "POST /webhook/wattpower/rfq-agent",
-        input: { rfq_id: "RFQ-2026-19", rfq_summary: "10MWh BESS with 5-yr SLA & IEC notes", require_hitl: true },
-        output: { workflow_state: "WAITING_HUMAN_APPROVAL", risk_flags: ["COMMERCIAL_OR_COMPLIANCE_CLAIM"] }
-      }
+let currentKey = "triage";
+let selectedId = null;
+let drag = null;
+
+function loadWorkflow(key) {
+  currentKey = key;
+  selectedId = null;
+  document.getElementById("tab-triage").classList.toggle("active", key === "triage");
+  document.getElementById("tab-rfq").classList.toggle("active", key === "rfq");
+  document.getElementById("secret-label").parentElement.style.display = key === "triage" ? "block" : "none";
+  document.getElementById("payload-input").value = JSON.stringify(workflows[key].payload, null, 2);
+  document.getElementById("hitl-box").style.display = "none";
+  document.getElementById("inspector").textContent = "Drag any node to rearrange, or click ▶ Run Workflow.";
+  render();
+}
+
+function resetStatuses() {
+  workflows[currentKey].nodes.forEach(n => { n.status = "idle"; n.out = null; });
+  document.getElementById("hitl-box").style.display = "none";
+  render();
+}
+
+function render() {
+  const wf = workflows[currentKey];
+  const canvas = document.getElementById("canvas");
+  canvas.querySelectorAll(".node").forEach(el => el.remove());
+  wf.nodes.forEach(n => {
+    const el = document.createElement("div");
+    el.className = "node " + (n.status !== "idle" ? n.status : "") + (selectedId === n.id ? " selected" : "");
+    el.style.left = n.x + "px";
+    el.style.top = n.y + "px";
+    el.innerHTML = `<div class="type">${n.type}</div><div class="title">${n.title}</div><span class="badge">${n.status.toUpperCase()}</span>`;
+    el.onmousedown = e => {
+      selectedId = n.id;
+      drag = { node: n, dx: e.clientX - n.x, dy: e.clientY - n.y };
+      inspectNode(n);
+      render();
     };
-    function showScenario(key) {
-      document.getElementById("preview").textContent = JSON.stringify(scenarios[key], null, 2);
+    canvas.appendChild(el);
+  });
+  drawWires();
+}
+
+function drawWires() {
+  const wf = workflows[currentKey];
+  const svg = document.getElementById("wires");
+  svg.innerHTML = "";
+  wf.edges.forEach(([aId, bId]) => {
+    const a = wf.nodes.find(n => n.id === aId);
+    const b = wf.nodes.find(n => n.id === bId);
+    const x1 = a.x + 205, y1 = a.y + 42, x2 = b.x, y2 = b.y + 42;
+    const cx = (x1 + x2) / 2;
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    p.setAttribute("d", `M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`);
+    p.setAttribute("fill", "none");
+    p.setAttribute("stroke", b.status === "ok" ? "#22c55e" : b.status === "err" ? "#ef4444" : b.status === "wait" ? "#f59e0b" : "#475569");
+    p.setAttribute("stroke-width", "2.5");
+    svg.appendChild(p);
+  });
+}
+
+function inspectNode(n) {
+  document.getElementById("inspector-title").textContent = `Node Inspector: ${n.title}`;
+  document.getElementById("inspector").textContent = n.out ? JSON.stringify(n.out, null, 2) : "No execution output yet.";
+}
+
+window.onmousemove = e => {
+  if (!drag) return;
+  drag.node.x = Math.max(10, e.clientX - drag.dx);
+  drag.node.y = Math.max(10, e.clientY - drag.dy);
+  render();
+};
+window.onmouseup = () => drag = null;
+
+function setNode(id, status, out) {
+  const n = workflows[currentKey].nodes.find(x => x.id === id);
+  n.status = status; n.out = out;
+  inspectNode(n);
+}
+
+function runWorkflow() {
+  resetStatuses();
+  let body;
+  try { body = JSON.parse(document.getElementById("payload-input").value); }
+  catch (e) { setNode("wh", "err", { error: "INVALID_JSON", detail: e.message }); render(); return; }
+
+  if (currentKey === "triage") {
+    const secret = document.getElementById("secret-input").value.trim();
+    setNode("wh", "ok", { headers: { "x-webhook-secret": secret || "(missing)" }, body });
+    if (!secret) {
+      setNode("gate", "err", { passed: false, reason: "MISSING_SECRET" });
+      setNode("err", "err", { http_status: 401, error: "MISSING_SECRET" });
+      render(); return;
     }
-    showScenario("triage");
-  </script>
+    if (!body.site_id || !body.raw_note) {
+      setNode("gate", "err", { passed: false, reason: "MISSING_REQUIRED_FIELDS" });
+      setNode("err", "err", { http_status: 400, error: "site_id and raw_note are required" });
+      render(); return;
+    }
+    setNode("gate", "ok", { passed: true, site_id: body.site_id });
+    const match = String(body.raw_note).match(/(\d+(?:\.\d+)?)\s*°?C/i);
+    const temp = Number(body.sensor_temp_c ?? (match ? match[1] : NaN));
+    const priority = temp >= 55 ? "P1" : temp >= 45 ? "P2" : "P3";
+    const out = { http_status: 200, site_id: body.site_id, extracted_temp_c: Number.isFinite(temp) ? temp : null, priority, deterministic_gate: "PASS" };
+    setNode("rule", "ok", { extracted_temp_c: out.extracted_temp_c, priority });
+    setNode("resp", "ok", out);
+  } else {
+    setNode("wh", "ok", { body });
+    const text = String(body.rfq_summary || "");
+    const flags = [];
+    if (/sla|warranty/i.test(text)) flags.push("SLA/Commercial commitment");
+    if (/iec|ul|ieee|compliance/i.test(text)) flags.push("Grid-code/Compliance claim");
+    setNode("draft", "ok", { rfq_id: body.rfq_id || "RFQ-DRAFT", draft_brief: `Executive brief prepared for: ${text}` });
+    setNode("flag", "ok", { risk_flags: flags, requires_hitl: body.require_hitl !== false || flags.length > 0 });
+    if (body.require_hitl !== false || flags.length > 0) {
+      setNode("hitl", "wait", { http_status: 202, workflow_state: "WAITING_HUMAN_APPROVAL", risk_flags: flags });
+      document.getElementById("hitl-box").style.display = "block";
+    } else {
+      setNode("hitl", "ok", { http_status: 200, workflow_state: "AUTO_RELEASED" });
+    }
+  }
+  render();
+}
+
+function resolveHitl(approved) {
+  document.getElementById("hitl-box").style.display = "none";
+  setNode("hitl", approved ? "ok" : "err", {
+    http_status: approved ? 200 : 409,
+    workflow_state: approved ? "APPROVED_AND_RELEASED" : "REJECTED_BY_REVIEWER",
+    reviewed_at: new Date().toISOString()
+  });
+  render();
+}
+
+loadWorkflow("triage");
+</script>
 </body>
 </html>
